@@ -1,0 +1,125 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  # ==========================================================================
+  # Job 1: Continuous Integration (Build Validation, Unit/Integration Tests & Artifact)
+  # ==========================================================================
+  ci:
+    name: Continuous Integration (Test & Package)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Build and validate syntax
+        run: |
+          if npm run | grep -q "^  build$"; then
+            npm run build
+          else
+            for file in api/index.js src/app.js src/server.js; do
+              node --check "$file"
+            done
+          fi
+
+      - name: Run unit and integration test suite
+        run: npm test
+
+      - name: Package deployable artifact
+        run: tar -czf expense-api-dist.tar.gz api src package.json package-lock.json vercel.json
+
+      - name: Upload deployable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: expense-api-dist
+          path: expense-api-dist.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  # ==========================================================================
+  # Job 2: Continuous Deployment (Vercel Production Deploy & Health Smoke Check)
+  # ==========================================================================
+  cd:
+    name: Continuous Deployment (Vercel Production)
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js for Vercel CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Download verified build artifact from CI
+        uses: actions/download-artifact@v4
+        with:
+          name: expense-api-dist
+
+      - name: Verify and unpack deployable artifact
+        run: tar -xzf expense-api-dist.tar.gz
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Pull Vercel Production Environment Information
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Project Artifacts with Vercel CLI
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy Prebuilt Output to Vercel Production
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Post-Deployment Health Check (GET /api/v1/health)
+        run: |
+          echo "Waiting 10 seconds for production deployment propagation..."
+          sleep 10
+
+          HEALTH_URL="https://rest-api-seven-flame.vercel.app/api/v1/health"
+          echo "Checking health endpoint: $HEALTH_URL"
+
+          HTTP_STATUS=$(curl -s -o /tmp/health_response.json -w "%{http_code}" \
+            --retry 5 \
+            --retry-delay 5 \
+            --retry-connrefused \
+            "$HEALTH_URL")
+
+          echo "Health check response body:"
+          cat /tmp/health_response.json
+          echo ""
+          echo "HTTP Status Code: $HTTP_STATUS"
+
+          if [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "::error::Post-deployment health check failed! Expected HTTP 200, received HTTP $HTTP_STATUS."
+            exit 1
+          fi
+
+          echo "Post-deployment health check passed (HTTP 200 OK)."

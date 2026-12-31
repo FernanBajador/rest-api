@@ -158,4 +158,18 @@ describe('Expense / Budget Tracker RESTful API (/api/v1/expenses)', () => {
     expect(missingDeleteRes.statusCode).toBe(404);
     expect(missingDeleteRes.body.error).toBe('Not Found');
   });
+
+  test('6. GET /api/v1/health — returns 200 OK JSON health status for CI/CD smoke checks', async () => {
+    const healthRes = await request(app).get('/api/v1/health');
+
+    expect(healthRes.statusCode).toBe(200);
+    expect(healthRes.headers['content-type']).toMatch(/application\/json/);
+    expect(healthRes.body).toEqual(
+      expect.objectContaining({
+        status: 'ok',
+        version: '1.0.0',
+        timestamp: expect.any(String),
+      })
+    );
+  });
 });

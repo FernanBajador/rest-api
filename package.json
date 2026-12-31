@@ -4,11 +4,12 @@
   "description": "RESTful Expense / Budget Tracker API built with Node.js (Express), Supabase (PostgreSQL), OpenAPI 3.0, and Vercel Serverless Functions.",
   "main": "src/server.js",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "build": "node --check api/index.js && node --check src/app.js && node --check src/server.js",
     "test": "jest --verbose --runInBand"
   },
   "dependencies": {

@@ -136,3 +136,119 @@ npm run dev
 1. Push this repository to GitHub or install the Vercel CLI (`npm i -g vercel`).
 2. Add `SUPABASE_URL` and `SUPABASE_KEY` under **Project Settings → Environment Variables** in Vercel (or via `vercel env add`).
 3. Run `vercel --prod` to deploy. `vercel.json` routes all requests to `api/index.js` running on Node.js Fluid Compute.
+
+---
+
+## 6. CI/CD Pipeline (GitHub Actions + Vercel)
+
+This project implements a two-stage **Continuous Integration / Continuous Deployment (CI/CD)** pipeline in `.github/workflows/ci-cd.yml`.
+
+### 1. Chosen Tools
+- **GitHub Actions (CI/CD Orchestration):** Natively integrated with the GitHub repository to automatically validate syntax, execute the Jest + Supertest unit/integration suite on every push and pull request, package immutable release artifacts, and gate production deployments.
+- **Vercel Serverless Platform (Production Deployment Target):** Hosts the Express RESTful API on Node.js Fluid Compute using prebuilt CI deployment artifacts (`vercel build --prod` + `vercel deploy --prebuilt --prod`).
+
+### 2. Required GitHub Secrets
+Configure the following secrets in your GitHub repository under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret Name | Where to Find It | Purpose |
+| :--- | :--- | :--- |
+| `VERCEL_TOKEN` | [Vercel Account Settings → Tokens](https://vercel.com/account/tokens) | Authenticates the Vercel CLI in GitHub Actions |
+| `VERCEL_ORG_ID` | `.vercel/project.json` (`orgId`) after running `npx vercel link` | Identifies your Vercel Personal Account or Team |
+| `VERCEL_PROJECT_ID` | `.vercel/project.json` (`projectId`) after running `npx vercel link` | Identifies the target `rest-api` project on Vercel |
+
+### 3. How to Manually Trigger the Pipeline (`workflow_dispatch`)
+In addition to automatic triggers on `push` (`main`, `feature/*`) and `pull_request` (`main`), you can run the full pipeline manually at any time:
+
+1. Open the **GitHub Repository** (`https://github.com/FernanBajador/rest-api`).
+2. Click the **Actions** tab in the top navigation bar.
+3. Select **CI/CD Pipeline** from the left-hand workflows sidebar.
+4. Click the **Run workflow** dropdown button on the right.
+5. Select the **`main`** branch and click the green **Run workflow** button.
+
+### 4. Step-by-Step Pipeline Walkthrough
+
+```text
+Push to main / feature/* (or PR / Manual Dispatch)
+  │
+  ▼
+[Job 1: CI] Checkout & Setup Node.js 20 (with npm cache)
+  │
+  ▼
+Install Clean Dependencies (`npm ci`) & Validate Syntax (`npm run build` / `node --check`)
+  │
+  ▼
+Run Jest + Supertest Unit & Integration Tests (`npm test`) ──► (Fails fast if any test fails)
+  │
+  ▼
+Package & Upload Deployable Tarball Artifact (`expense-api-dist.tar.gz`)
+  │
+  ▼
+Deployment Gate (`needs: ci` + branch MUST be `main` on `push` or `workflow_dispatch`)
+  │
+  ▼
+[Job 2: CD] Download Verified Artifact & Pull Vercel Production Config (`vercel pull`)
+  │
+  ▼
+Build & Deploy Prebuilt Output to Vercel Production (`vercel build --prod` → `vercel deploy --prebuilt --prod`)
+  │
+  ▼
+Post-Deployment Smoke Test (`curl` with retries → `GET https://rest-api-seven-flame.vercel.app/api/v1/health` == `200 OK`)
+```
+
+---
+
+## 6. CI/CD Pipeline (GitHub Actions + Vercel)
+
+This project implements a two-stage **Continuous Integration / Continuous Deployment (CI/CD)** pipeline in `.github/workflows/ci-cd.yml`.
+
+### 1. Chosen Tools
+- **GitHub Actions (CI/CD Orchestration):** Natively integrated with the GitHub repository to automatically validate syntax, execute the Jest + Supertest unit/integration suite on every push and pull request, package immutable release artifacts, and gate production deployments.
+- **Vercel Serverless Platform (Production Deployment Target):** Hosts the Express RESTful API on Node.js Fluid Compute using prebuilt CI deployment artifacts (`vercel build --prod` + `vercel deploy --prebuilt --prod`).
+
+### 2. Required GitHub Secrets
+Configure the following secrets in your GitHub repository under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret Name | Where to Find It | Purpose |
+| :--- | :--- | :--- |
+| `VERCEL_TOKEN` | [Vercel Account Settings → Tokens](https://vercel.com/account/tokens) | Authenticates the Vercel CLI in GitHub Actions |
+| `VERCEL_ORG_ID` | `.vercel/project.json` (`orgId`) after running `npx vercel link` | Identifies your Vercel Personal Account or Team |
+| `VERCEL_PROJECT_ID` | `.vercel/project.json` (`projectId`) after running `npx vercel link` | Identifies the target `rest-api` project on Vercel |
+
+### 3. How to Manually Trigger the Pipeline (`workflow_dispatch`)
+In addition to automatic triggers on `push` (`main`, `feature/*`) and `pull_request` (`main`), you can run the full pipeline manually at any time:
+
+1. Open the **GitHub Repository** (`https://github.com/FernanBajador/rest-api`).
+2. Click the **Actions** tab in the top navigation bar.
+3. Select **CI/CD Pipeline** from the left-hand workflows sidebar.
+4. Click the **Run workflow** dropdown button on the right.
+5. Select the **`main`** branch and click the green **Run workflow** button.
+
+### 4. Step-by-Step Pipeline Walkthrough
+
+```text
+Push to main / feature/* (or PR / Manual Dispatch)
+  │
+  ▼
+[Job 1: CI] Checkout & Setup Node.js 20 (with npm cache)
+  │
+  ▼
+Install Clean Dependencies (`npm ci`) & Validate Syntax (`npm run build` / `node --check`)
+  │
+  ▼
+Run Jest + Supertest Unit & Integration Tests (`npm test`) ──► (Fails fast if any test fails)
+  │
+  ▼
+Package & Upload Deployable Tarball Artifact (`expense-api-dist.tar.gz`)
+  │
+  ▼
+Deployment Gate (`needs: ci` + branch MUST be `main` on `push` or `workflow_dispatch`)
+  │
+  ▼
+[Job 2: CD] Download Verified Artifact & Pull Vercel Production Config (`vercel pull`)
+  │
+  ▼
+Build & Deploy Prebuilt Output to Vercel Production (`vercel build --prod` → `vercel deploy --prebuilt --prod`)
+  │
+  ▼
+Post-Deployment Smoke Test (`curl` with retries → `GET https://rest-api-seven-flame.vercel.app/api/v1/health` == `200 OK`)
+```
