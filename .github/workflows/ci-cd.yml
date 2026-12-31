@@ -32,14 +32,7 @@ jobs:
         run: npm ci
 
       - name: Build and validate syntax
-        run: |
-          if npm run | grep -q "^  build$"; then
-            npm run build
-          else
-            for file in api/index.js src/app.js src/server.js; do
-              node --check "$file"
-            done
-          fi
+        run: npm run validate
 
       - name: Run unit and integration test suite
         run: npm test

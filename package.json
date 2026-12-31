@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "build": "node --check api/index.js && node --check src/app.js && node --check src/server.js",
+    "validate": "node --check api/index.js && node --check src/app.js && node --check src/server.js",
     "test": "jest --verbose --runInBand"
   },
   "dependencies": {
